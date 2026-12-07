@@ -12,6 +12,7 @@ Convenții:
   - DIV/MOD cu semn: câtul se trunchiază spre zero, restul are semnul
     deîmpărțitului; împărțirea la 0 dă câtul A și restul 0
   - ciclii se numără până la HALT (HALT nu se numără)
+  - stiva crește în jos de la adresa 511; JMP pune PC+1 pe stivă, RET îl scoate
 """
 import argparse
 import sys
@@ -110,6 +111,15 @@ class CPU:
             raise SimError(f"operație ALU necunoscută {op}")
         return r, c, v
 
+    def push(self, v):
+        self.SP = (self.SP - 1) & MASK
+        self.mem[self.SP & (DATA_WORDS - 1)] = v & MASK
+
+    def pop(self):
+        v = self.mem[self.SP & (DATA_WORDS - 1)]
+        self.SP = (self.SP + 1) & MASK
+        return v
+
     def set_flags(self, r, c, v):
         self.Z = int(r == 0)
         self.N = (r >> 15) & 1
@@ -148,6 +158,19 @@ class CPU:
             self.A = self.reg(r)
         elif name == "MOV r,A":
             self.set_reg(r, self.A)
+        elif name == "PUSH":
+            self.push(self.reg(r))
+        elif name == "POP":
+            self.set_reg(r, self.pop())
+        elif name in BRANCH_FLAG:
+            flag = BRANCH_FLAG[name]
+            if flag is None or getattr(self, flag):
+                next_pc = word & 0x3FF
+        elif name == "JMP":
+            self.push(next_pc)
+            next_pc = word & 0x3FF
+        elif name == "RET":
+            next_pc = self.pop()
         else:
             self.exec_alu(name, word, r, imm)
         self.PC = next_pc
@@ -186,8 +209,9 @@ for _name, _e in asm.ISA.items():
     OPCODES[_e["op"]] = _name
     if "imm_op" in _e:
         OPCODES[_e["imm_op"]] = _name
-for _n in ("PUSH", "POP", "BRZ", "BRN", "BRC", "BRO", "BRA", "JMP", "RET"):
-    OPCODES.pop(asm.ISA[_n]["op"], None)
+
+# salt -> flagul testat (None = mereu)
+BRANCH_FLAG = {"BRZ": "Z", "BRN": "N", "BRC": "C", "BRO": "V", "BRA": None}
 
 
 def run_source(source, max_cycles=100_000):

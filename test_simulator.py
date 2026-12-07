@@ -73,6 +73,74 @@ class TestMemorie(unittest.TestCase):
         self.assertEqual((c.Y, c.mem[1], c.mem[511]), (9, 9, 9))
 
 
+class TestSalturi(unittest.TestCase):
+    def test_conditii(self):
+        src = """
+            LDI X, 0
+            MOV A, X
+            ADDI 0
+            BRZ z
+            LDI Y, 1
+        z:  SUBI 1
+            BRN n
+            LDI Y, 1
+        n:  BRC c
+            LDI Y, 1
+        c:  LDI X, 127
+            MOV A, X
+            LSL 8
+            ORI 255
+            ADDI 1
+            BRO v
+            LDI Y, 1
+        v:  BRA gata
+            LDI Y, 1
+        gata:"""
+        self.assertEqual(run(src).Y, 0)
+
+    def test_salt_neluat(self):
+        c = run("LDI X, 1\nMOV A, X\nCMPI 0\nBRZ sari\nLDI Y, 9\nsari:")
+        self.assertEqual(c.Y, 9)
+
+    def test_bucla(self):
+        c = run("LDI X, 5\nMOV A, X\nb: DEC\nBRZ gata\nBRA b\ngata:")
+        self.assertEqual((c.A, c.cycles), (0, 2 + 5 * 2 + 4))
+
+
+class TestStiva(unittest.TestCase):
+    def test_push_pop(self):
+        c = run("LDI X, 1\nLDI Y, 2\nPUSH X\nPUSH Y\nPOP X\nPOP Y")
+        self.assertEqual((c.X, c.Y, c.SP), (2, 1, 0))
+        self.assertEqual(c.mem[511], 1)
+        self.assertEqual(c.mem[510], 2)
+
+    def test_sp_scade_la_push(self):
+        c = run("PUSH X\nPUSH X\nPUSH X")
+        self.assertEqual(c.SP, 0xFFFD)
+
+    def test_jmp_ret(self):
+        src = """
+            JMP sub
+            LDI Y, 5
+            HALT
+        sub: LDI X, 3
+            RET"""
+        c = run_source(src)
+        self.assertEqual((c.X, c.Y, c.SP, c.cycles), (3, 5, 0, 4))
+        self.assertEqual(c.mem[511], 1)
+
+    def test_apeluri_imbricate(self):
+        src = """
+            JMP f
+            HALT
+        f:  JMP g
+            RET
+        g:  LDI X, 8
+            RET"""
+        c = run_source(src)
+        self.assertEqual((c.X, c.SP, c.PC), (8, 0, 1))
+
+
 class TestCicli(unittest.TestCase):
     def test_o_instructiune_un_ciclu(self):
         c = run("NOP\nNOP\nLDI X, 1")
@@ -118,6 +186,22 @@ class TestPrograme(unittest.TestCase):
         self.assertEqual((c.A, c.X, c.Y), (3, 3, 66))
         self.assertEqual(c.mem[7], 3)
         self.assertEqual(c.cycles, 22)
+
+    def test_08_salturi(self):
+        c = prog("08_salturi.asm")
+        self.assertEqual((c.A, c.X, c.Y), (0x8000, 7, 55))
+        self.assertEqual(c.mem[1], 55)
+
+    def test_09_stiva(self):
+        c = prog("09_stiva.asm")
+        self.assertEqual((c.A, c.X, c.Y, c.SP), (122, 122, 11, 0))
+        self.assertEqual(c.mem[510:512], [22, 122])
+
+    def test_10_expresie_x_subrutina(self):
+        c = prog("10_expresie_x_subrutina.asm")
+        self.assertEqual((c.A, c.X, c.SP), (3, 3, 0))
+        self.assertEqual(c.mem[7], 3)
+        self.assertEqual(c.mem[7], prog("07_expresie_x.asm").mem[7])
 
 
 if __name__ == "__main__":
