@@ -203,6 +203,11 @@ class TestPrograme(unittest.TestCase):
         self.assertEqual(c.mem[7], 3)
         self.assertEqual(c.mem[7], prog("07_expresie_x.asm").mem[7])
 
+    def test_11_strat_retea(self):
+        c = prog("11_strat_retea.asm")
+        self.assertEqual(c.mem[11:13], [15, 0])
+        self.assertEqual(c.cycles, 47)
+
 
 if __name__ == "__main__":
     unittest.main()
