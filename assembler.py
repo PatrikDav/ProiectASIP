@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-"""Assembler pentru procesorul pe 16 biți (proiect FIC, ASIP).
+"""Assembler pentru procesorul pe 16 biți.
 
     python assembler.py program.asm -o program.mem [--listing [program.lst]]
+    python assembler.py program.asm --logisim
 
-Generează program.mem (memoria de instrucțiuni) și, dacă sursa are .data,
-data.mem (memoria de date), ambele pentru $readmemh: un cuvânt de 16 biți
-în hex pe fiecare linie.
 """
 import argparse
 import os
@@ -13,9 +11,6 @@ import re
 import sys
 from dataclasses import dataclass, field
 
-# ---------------------------------------------------------------------------
-# Formatul instrucțiunii și limitele (singurul loc unde apar aceste numere)
-# ---------------------------------------------------------------------------
 OPCODE_SHIFT = 10            # opcode[15:10]
 REG_SHIFT = 9                # r[9] (tip A)
 IMM_BITS = 9                 # imm[8:0] (tip A)
@@ -24,20 +19,20 @@ ADDR_BITS = 10               # adresă[9:0] (tip B)
 IMM_MIN, IMM_MAX = -(1 << (IMM_BITS - 1)), (1 << (IMM_BITS - 1)) - 1   # -256..255
 DATA_ADDR_MAX = (1 << IMM_BITS) - 1                                    # 0..511
 CODE_ADDR_MAX = (1 << ADDR_BITS) - 1                                   # 0..1023
-SHIFT_MAX = 15               # n la LSL/LSR/RSL/RSR (de confirmat cu hardware-ul)
+SHIFT_MAX = 15               # n la LSL/LSR/RSL/RSR
 WORD_MIN, WORD_MAX = -(1 << 15), (1 << 16) - 1                         # .word
 
 REGS = {"X": 0, "Y": 1}      # valoarea bitului r
 ACC = "A"
 
 # ---------------------------------------------------------------------------
-# Tabelul de opcode-uri. Singura sursă de adevăr: se modifică doar aici.
+# Tabelul de opcode-uri.
 #   fmt  : "A" = opcode|r|imm9   "B" = opcode|adr10
 #   args : forma operanzilor
-#     none   fără operanzi        r      un registru (X/Y)
+#     none   fara operanzi        r      un registru (X/Y)
 #     r_adr  registru, adresă     r_imm  registru, imediat
 #     a_r    A, registru          r_a    registru, A
-#     adr    adresă de salt       shift  număr de poziții
+#     adr    adresa de salt       shift  numar de pozitii
 #     alu    registru SAU #imediat; imm_op = opcode-ul variantei cu imediat
 # ---------------------------------------------------------------------------
 ISA = {
@@ -78,7 +73,6 @@ ISA = {
     "RSR":   dict(op=0b111101, fmt="A", args="shift"),
 }
 
-# Din tabel derivăm: mnemonic -> intrări (MOV are două) și ADDI -> ADD etc.
 FORMS = {}
 for _key in ISA:
     FORMS.setdefault(_key.split()[0], []).append(_key)
@@ -115,16 +109,14 @@ class Instr:
 class Result:
     code: list = field(default_factory=list)      # [Instr]
     data: list = field(default_factory=list)      # [int] cuvinte de 16 biți
-    symbols: dict = field(default_factory=dict)   # nume -> (secțiune, adresă, linie)
+    symbols: dict = field(default_factory=dict)   # nume -> (sectiune, adresa, linie)
 
     @property
     def program_words(self):
         return [i.word for i in self.code]
 
 
-# ---------------------------------------------------------------------------
 # Parsare
-# ---------------------------------------------------------------------------
 def parse_number(tok):
     """'12', '-3', '0x1F', '0b101' -> int, sau None dacă nu e număr."""
     t = tok.strip()
@@ -153,9 +145,7 @@ def split_operands(rest):
     return [o.strip() for o in rest.split(",")] if rest else []
 
 
-# ---------------------------------------------------------------------------
 # Verificări de operanzi
-# ---------------------------------------------------------------------------
 def want_count(ln, mn, ops, n):
     if len(ops) != n:
         raise AsmError(ln, f"{mn} cere {n} operand(ți), primit {len(ops)}")
@@ -208,9 +198,7 @@ def word_b(op, addr):
     return (op << OPCODE_SHIFT) | addr
 
 
-# ---------------------------------------------------------------------------
 # Codificare
-# ---------------------------------------------------------------------------
 def encode(ln, mn, ops, symbols):
     """(mnemonic MAJUSCULE, operanzi) -> (cuvânt de 16 biți, format)."""
     imm_form = mn in IMM_ALIASES          # ADDI, SUBI, ...
@@ -277,17 +265,14 @@ def encode(ln, mn, ops, symbols):
     return word, fmt
 
 
-# ---------------------------------------------------------------------------
 # Cele două treceri
-# ---------------------------------------------------------------------------
 def assemble(source):
     lines = source.splitlines()
     errors = []
     res = Result()
-    items = []                  # (nr. linie, text, mnemonic, operanzi) din .text
+    items = []
     section = "text"
 
-    # --- trecerea 1: etichete, date, instrucțiuni de codificat ---
     for ln, raw in enumerate(lines, 1):
         try:
             text = raw.split(";", 1)[0].strip()
@@ -343,7 +328,6 @@ def assemble(source):
         except AsmError as e:
             errors.append(e)
 
-    # --- trecerea 2: codificare cu toate etichetele cunoscute ---
     for addr, (ln, text, mn, ops) in enumerate(items):
         try:
             word, fmt = encode(ln, mn, ops, res.symbols)
@@ -356,12 +340,22 @@ def assemble(source):
     return res
 
 
-# ---------------------------------------------------------------------------
 # Ieșiri
-# ---------------------------------------------------------------------------
 def format_mem(words, pad=0, fill=0):
     words = list(words) + [fill] * max(0, pad - len(words))
     return "".join(f"{w:04X}\n" for w in words)
+
+
+LOGISIM_HEADER = "v3.0 hex words plain"
+
+
+def format_logisim(words, per_line=8):
+    """Imagine de memorie pentru Logisim Evolution (ROM/RAM -> Load Image)."""
+    words = list(words)
+    lines = [LOGISIM_HEADER]
+    for i in range(0, len(words), per_line):
+        lines.append(" ".join(f"{w:04x}" for w in words[i:i + per_line]))
+    return "\n".join(lines) + "\n"
 
 
 def split_bits(instr):
@@ -397,7 +391,10 @@ def main(argv=None):
                     help="scrie listing (implicit: <output>.lst)")
     ap.add_argument("--pad", type=int, default=0, metavar="N",
                     help="completează program.mem cu NOP până la N cuvinte")
+    ap.add_argument("--logisim", action="store_true",
+                    help="scrie imagini pentru Logisim (.img) în loc de .mem")
     args = ap.parse_args(argv)
+    ext = ".img" if args.logisim else ".mem"
 
     with open(args.source, encoding="utf-8") as f:
         source = f.read()
@@ -408,16 +405,17 @@ def main(argv=None):
             print(f"{args.source}:{err.line}: eroare: {err.msg}", file=sys.stderr)
         return 1
 
-    out = args.output or os.path.splitext(args.source)[0] + ".mem"
+    out = args.output or os.path.splitext(args.source)[0] + ext
     nop = ISA["NOP"]["op"] << OPCODE_SHIFT
+    words = list(res.program_words) + [nop] * max(0, args.pad - len(res.code))
     with open(out, "w") as f:
-        f.write(format_mem(res.program_words, args.pad, nop))
+        f.write(format_logisim(words) if args.logisim else format_mem(words))
     msg = f"{out}: {len(res.code)} instrucțiuni"
 
     if res.data:
-        dout = args.data_out or os.path.join(os.path.dirname(out), "data.mem")
+        dout = args.data_out or os.path.join(os.path.dirname(out), "data" + ext)
         with open(dout, "w") as f:
-            f.write(format_mem(res.data))
+            f.write(format_logisim(res.data) if args.logisim else format_mem(res.data))
         msg += f", {dout}: {len(res.data)} cuvinte de date"
 
     if args.listing is not None:

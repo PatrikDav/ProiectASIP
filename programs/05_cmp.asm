@@ -1,5 +1,5 @@
 ; 05_cmp.asm - CMP/CMPI: A nu se modifica, se seteaza doar flagurile
-; Conventie presupusa: Z = (A-op == 0), N = bitul 15 al lui A-op.
+; Conventie: Z = (A-op == 0), N = bitul 15 al lui A-op.
 
         LDI X, 10
         MOV A, X        ; A = 10

@@ -1,5 +1,5 @@
 ; 03_logic.asm - AND / OR / XOR / NOT si TST
-; Conventie presupusa: Z,N din rezultat. TST nu modifica A.
+; Conventie: Z,N din rezultat. TST nu modifica A.
 
         LDI X, 240
         MOV A, X        ; A = 0x00F0

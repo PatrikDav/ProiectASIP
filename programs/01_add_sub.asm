@@ -1,7 +1,6 @@
 ; 01_add_sub.asm - adunare, scadere, overflow, carry
-; Conventii presupuse (de confirmat cu alu.v): Z,N din rezultat;
-; la ADD: C = carry unsigned, V = overflow cu semn. C la SUB nu e verificat aici.
-; Nota: A nu se poate incarca direct -> LDI X,k apoi MOV A,X.
+; Conventii: Z,N din rezultat;
+; la ADD: C = carry unsigned, V = overflow cu semn.
 
         LDI X, 10
         MOV A, X

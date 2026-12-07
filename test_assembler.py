@@ -226,6 +226,23 @@ class TestCli(unittest.TestCase):
             self.assertIn("000010 0 000000000", lst)
             self.assertIn("LOAD X, v", lst)
 
+    def test_imagini_logisim(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "p.asm")
+            with open(src, "w") as f:
+                f.write(".data\nv: .word 7, -1\n.text\nLOAD X, v\nHALT\n")
+            out = os.path.join(d, "program.img")
+            self.assertEqual(asm.main([src, "-o", out, "--logisim"]), 0)
+            with open(out) as f:
+                self.assertEqual(f.read(), "v3.0 hex words plain\n0800 0400\n")
+            with open(os.path.join(d, "data.img")) as f:
+                self.assertEqual(f.read(), "v3.0 hex words plain\n0007 ffff\n")
+
+    def test_format_logisim_8_pe_linie(self):
+        text = asm.format_logisim(range(10))
+        self.assertEqual(text.splitlines()[1:], ["0000 0001 0002 0003 0004 0005 0006 0007",
+                                                 "0008 0009"])
+
     def test_eroare_cod_de_iesire(self):
         with tempfile.TemporaryDirectory() as d:
             src = os.path.join(d, "bad.asm")

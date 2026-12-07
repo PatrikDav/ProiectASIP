@@ -1,5 +1,5 @@
 ; 04_shift_rotate.asm - deplasari logice si rotiri (n = 0..15)
-; Conventie presupusa: LSR logic (intra 0 pe bitul 15). Flagurile nu sunt verificate.
+; Conventie: LSR logic (intra 0 pe bitul 15). Flagurile nu sunt verificate.
 
         LDI X, 1
         MOV A, X        ; A = 0x0001

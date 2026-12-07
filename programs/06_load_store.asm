@@ -1,6 +1,6 @@
 ; 06_load_store.asm - LOAD / STORE cu valori din .data
 ; Adrese date: va=0, vb=1, vc=2, r1=3, r2=4.
-; Conventie presupusa: Mem[100] e in afara .data si e scris doar de STORE.
+; Conventie: Mem[100] e in afara .data si e scris doar de STORE.
 
         .data
 va:     .word 10

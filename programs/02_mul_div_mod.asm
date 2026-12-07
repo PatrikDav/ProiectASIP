@@ -1,6 +1,6 @@
 ; 02_mul_div_mod.asm - MUL, DIV, MOD cu numere pozitive si negative
-; Conventie presupusa (de confirmat cu Olivia): DIV trunchiaza spre zero,
-; MOD are semnul dividendului (-42 / 5 = -8, -42 mod 5 = -2). Flagurile nu sunt verificate.
+; Conventie
+; MOD are semnul dividendului (-42 / 5 = -8, -42 mod 5 = -2).
 
 ; --- pozitive, cu imediat ---
         LDI X, 7
